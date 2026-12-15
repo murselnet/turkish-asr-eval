@@ -3,17 +3,26 @@
 Score Turkish speech recognition transcripts offline with Python 3.10+ and jiwer 4.
 The library takes text pairs. No audio, API key or model download is required.
 
-[Try the browser demo](https://huggingface.co/spaces/murselnet/turkish-asr-eval) · [Report an issue](https://github.com/murselnet/turkish-asr-eval/issues)
+[Live demo on Hugging Face Spaces](https://huggingface.co/spaces/murselnet/turkish-asr-eval) · [Python package on PyPI](https://pypi.org/project/turkish-asr-eval/) · [Report an issue](https://github.com/murselnet/turkish-asr-eval/issues)
 
-The demo uses JavaScript and processes text locally. Equally optimal word alignments can differ. Use the Python package for reproducible scores.
+## Try it in your browser
 
-## Installation
+Open the [Hugging Face Space](https://huggingface.co/spaces/murselnet/turkish-asr-eval) and choose a sample or paste a reference transcript and your model's prediction.
+Select **Değerlendir** (or **Evaluate** in English) to see word and character error rates, inspect word changes and download JSON or CSV results.
 
-`python -m pip install turkish-asr-eval`
+The demo processes text locally in JavaScript. Equally optimal word alignments can differ. Use the Python package for reproducible scores.
 
-## Local installation
+## Install from PyPI
 
-Run `python -m pip install .` from this directory in your virtual environment.
+Install the latest release of [turkish-asr-eval](https://pypi.org/project/turkish-asr-eval/) in your virtual environment.
+
+```bash
+python -m pip install turkish-asr-eval
+```
+
+To reproduce the [0.1.0 release](https://pypi.org/project/turkish-asr-eval/0.1.0/), use `python -m pip install turkish-asr-eval==0.1.0`.
+
+## Quick start
 
 ```python
 from turkish_asr_eval import evaluate, evaluate_batch, normalize_turkish
@@ -47,5 +56,6 @@ print(batch.results[1].substitutions)  # 1
 
 ## Development
 
+To install from a local checkout, run `python -m pip install .` in the repository root.
 After installation run `python -m unittest discover -s tests -v`.
 Build with `python -m build` using the build package.
