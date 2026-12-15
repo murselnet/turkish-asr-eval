@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Turkish ASR Eval</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6fb;color:#192440;font:15px/1.5 system-ui,sans-serif}
+main{margin:auto;max-width:1050px;padding:24px 4%}header,nav,.row,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,footer,.row{justify-content:space-between}header{margin-bottom:22px}h1,h2,p{margin:0}
+h1{font-size:clamp(23px,4vw,34px);letter-spacing:-1.2px}h2{font-size:18px}p,small,footer{color:#56637e}
+button,select{cursor:pointer;border:1px solid #d7dce9;background:white;color:inherit;border-radius:10px;padding:9px 13px;font:inherit;font-weight:550}
+button:hover,select:hover{border-color:#5446d5}a{color:#4436ba;text-decoration:none}a:hover{text-decoration:underline}
+section{border:1px solid #e0e3ef;border-radius:18px;background:white;padding:22px;box-shadow:0 4px 14px #19134405;margin-bottom:16px}
+.inputs,.stats{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:17px 0}
+textarea{display:block;width:100%;padding:14px;background:#fafbff;border:1px solid #d7dce9;border-radius:10px;margin-top:7px;resize:vertical;font:17px/1.5 system-ui;color:inherit}
+:focus-visible{outline:3px solid #8372fc;outline-offset:2px}input{accent-color:#5140ce}
+#run{background:#5140ce;color:white;padding:12px 26px;border:0}#run:hover{background:#392ba7}
+#run:disabled{opacity:.6}.stats{grid-template-columns:repeat(6,1fr);gap:8px}
+.stats div{padding:12px;border-radius:12px;background:#f5f6fa;font-size:13px}
+.stats div:nth-child(-n+2){background:#efedff;color:#4230af}strong{display:block;font-size:23px}
+#diff{font-size:18px;line-height:2;overflow-wrap:anywhere;margin:12px 0}
+del,ins{border-radius:5px;padding:2px 5px}del{background:#ffe4df;color:#992e20}ins{background:#d7f6eb;color:#12674d;text-decoration:none}
+footer{font-size:13px}#error{color:#a32126}svg{vertical-align:middle;margin-right:8px}
+@media(max-width:760px){.stats{grid-template-columns:repeat(3,1fr)}.inputs{grid-template-columns:1fr}section{padding:14px}strong{font-size:19px}nav{gap:7px}}
+@media(max-width:440px){.stats{grid-template-columns:1fr 1fr}}
+</style>
+<main>
+<header><div><h1><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#5140ce"/><path d="M8 18v4m6-10v16m6-21v26m6-20v14m6-10v6" stroke="white" stroke-width="3" stroke-linecap="round"/></svg>Turkish ASR Eval</h1>
+<p data-en="Measure word and character errors in Turkish transcripts.">Türkçe ses tanıma çıktılarında kelime ve karakter hatalarını ölçün.</p></div>
+<nav><a href="https://github.com/murselnet/turkish-asr-eval" target="_blank" rel="noopener">GitHub ↗</a><button id="lang">EN</button></nav></header>
+<section>
+<div class="row"><h2 data-en="Compare transcripts">Metinleri karşılaştır</h2>
+<select id="examples" aria-label="Örnek / Example"><option data-en="Example · Temperature">Örnek · Sıcaklık</option><option data-en="Example · Shopping">Örnek · Alışveriş</option><option data-en="Example · Place names">Örnek · Yer adları</option><option data-en="Clear both">İkisini temizle</option></select></div>
+<div class="inputs"><label><b data-en="Reference">Doğru metin</b><textarea id="ref" maxlength="2000" rows="3"></textarea></label>
+<label><b data-en="ASR output">Model çıktısı</b><textarea id="hyp" maxlength="2000" rows="3"></textarea></label></div>
+<div class="row"><nav>
+<label><input type="checkbox" id="norm" checked> <span data-en="Normalize Turkish">Türkçe normalizasyon</span></label>
+<label><input type="checkbox" id="nums" checked> <span data-en="Expand numbers">Sayıları yazıya çevir</span></label>
+<label><input type="checkbox" id="fold"> <span data-en="Ignore circumflex">Şapka farkını yok say</span></label></nav>
+<button id="run" data-en="Evaluate →">Değerlendir →</button></div>
+<small data-en="Scored locally in your browser. Limit of 2,000 characters per field.">Metinler tarayıcınızda işlenir. Alan başına en fazla 2.000 karakter.</small>
+<p id="error" role="alert"></p></section>
+<section id="results" hidden aria-live="polite">
+<div class="row"><h2 data-en="Results">Sonuçlar</h2><nav><button id="json">↓ JSON</button><button id="csv">↓ CSV</button></nav></div>
+<div class="stats" id="stats"></div>
+<b data-en="Word alignment">Kelime karşılaştırması</b>
+<div id="diff"></div>
+<small data-en="Struck through = reference only. Green = model output. Lower WER and CER are better. Rates can exceed 100%.">Üzeri çizili sözcükler referansta, yeşil sözcükler model çıktısında. WER ve CER düştükçe hata azalır. Oranlar %100’ü aşabilir.</small>
+</section>
+<footer><span>JavaScript · MIT</span><span>WER · Word Error Rate &nbsp; / &nbsp; CER · Character Error Rate</span></footer>
+</main>
+<script src="score.js"></script><script>
+const $=id=>document.getElementById(id);
+const samples=[["Bugün İstanbul’da hava eksi beş derece.","Bugün İstanbul'da hava 5 derece."],["İki kilo elma ve üç kilo muz","2 kilo elma ve 3 kilo muz"],["Yarın İzmir’den Ankara’ya gidiyoruz.","Yarın İzmir’den Bursa’ya trenle gidiyoruz."],["",""]];
+let en=false,data,revision=0;
+const fields=['wer','cer','hits','substitutions','deletions','insertions'];
+function draw(){
+ const labels=en?['WER','CER','Correct','Substitutions','Deletions','Insertions']:['WER','CER','Doğru','Değişen','Eksik','Eklenen'];
+ $('stats').replaceChildren();$('diff').replaceChildren();
+ fields.forEach((key,i)=>{
+  const box=document.createElement('div'),value=document.createElement('strong');
+  value.textContent=i<2?(data[key]*100).toLocaleString(en?'en':'tr',{maximumFractionDigits:2})+'%':data[key];
+  box.append(labels[i],value);$('stats').append(box);
+ });
+ function part(tag,text){
+  if(!text)return;
+  const node=document.createElement(tag);node.textContent=text;$('diff').append(node,' ');
+ }
+ for(const c of data.changes){
+  if(c.type==='equal')part('span',c.ref);
+  else{part('del',c.ref);part('ins',c.hyp)}
+ }
+ if(!$('diff').textContent)$('diff').textContent='∅';
+ $('results').hidden=false;
+}
+function reset(){
+ revision++;data=null;$('results').hidden=true;$('error').textContent='';
+ $('nums').disabled=$('fold').disabled=!$('norm').checked;$('run').disabled=false;
+}
+async function score(){
+ reset();const id=revision;$('run').disabled=true;
+ const body={reference:$('ref').value,hypothesis:$('hyp').value,normalize:$('norm').checked,normalize_numbers:$('nums').checked,fold_circumflex:$('fold').checked};
+ try{
+  const result=evaluatePair(body);if(id!==revision)return;
+  data=result;draw();
+ }catch{if(id===revision)$('error').textContent=en?'Scoring failed. Please retry.':'Hesaplama başarısız. Tekrar deneyin.'}
+ finally{if(id===revision)$('run').disabled=false}
+}
+function sample(){
+ const i=$('examples').selectedIndex;
+ [$('ref').value,$('hyp').value]=samples[i];reset();if(i!==3)score();
+}
+$('lang').onclick=()=>{
+ en=!en;document.documentElement.lang=en?'en':'tr';$('lang').textContent=en?'TR':'EN';
+ document.querySelectorAll('[data-en]').forEach(el=>{el.dataset.tr??=el.textContent;el.textContent=en?el.dataset.en:el.dataset.tr});
+ if(data)draw();
+};
+function save(ext,text){
+ const a=document.createElement('a');a.download='turkish-asr-eval.'+ext;
+ a.href=URL.createObjectURL(new Blob([text],{type:ext==='json'?'application/json':'text/csv'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+$('json').onclick=()=>save('json',JSON.stringify(data,null,2));
+$('csv').onclick=()=>save('csv',fields.join(',')+'\r\n'+fields.map(k=>data[k]).join(','));
+$('examples').onchange=sample;$('run').onclick=score;
+document.querySelectorAll('textarea,input').forEach(el=>el.oninput=reset);
+sample();
+</script></html>
