@@ -3,6 +3,14 @@
 Score Turkish speech recognition transcripts offline with Python 3.10+ and jiwer 4.
 The library takes text pairs. No audio, API key or model download is required.
 
+[Try the browser demo](https://huggingface.co/spaces/murselnet/turkish-asr-eval) · [Report an issue](https://github.com/murselnet/turkish-asr-eval/issues)
+
+The demo uses JavaScript and processes text locally. Equally optimal word alignments can differ. Use the Python package for reproducible scores.
+
+## Installation
+
+`python -m pip install turkish-asr-eval`
+
 ## Local installation
 
 Run `python -m pip install .` from this directory in your virtual environment.

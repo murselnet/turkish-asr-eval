@@ -4,13 +4,17 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "turkish-asr-eval"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Evaluate Turkish speech recognition transcripts with word and character error rates"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = ["jiwer>=4,<5"]
+
+[project.urls]
+Repository = "https://github.com/murselnet/turkish-asr-eval"
+Demo = "https://huggingface.co/spaces/murselnet/turkish-asr-eval"
 
 [tool.setuptools.packages.find]
 where = ["src"]
