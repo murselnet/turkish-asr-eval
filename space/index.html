@@ -30,7 +30,7 @@ footer{font-size:13px}#error{color:#a32126}svg{vertical-align:middle;margin-righ
 <nav><a href="https://github.com/murselnet/turkish-asr-eval" target="_blank" rel="noopener">GitHub ↗</a><button id="lang">EN</button></nav></header>
 <section>
 <div class="row"><h2 data-en="Compare transcripts">Metinleri karşılaştır</h2>
-<select id="examples" aria-label="Örnek / Example"><option data-en="Example · Temperature">Örnek · Sıcaklık</option><option data-en="Example · Shopping">Örnek · Alışveriş</option><option data-en="Example · Place names">Örnek · Yer adları</option><option data-en="Clear both">İkisini temizle</option></select></div>
+<select id="examples" aria-label="Örnek / Example"><option data-en="Example · Temperature">Örnek · Sıcaklık</option><option data-en="Example · Shopping">Örnek · Alışveriş</option><option data-en="Example · Place names">Örnek · Yer adları</option><option data-en="Example · Money">Örnek · Para</option><option data-en="Example · Appointment">Örnek · Randevu</option><option data-en="Example · Negation">Örnek · Olumsuzluk</option><option data-en="Clear both">İkisini temizle</option></select></div>
 <div class="inputs"><label><b data-en="Reference">Doğru metin</b><textarea id="ref" maxlength="2000" rows="3"></textarea></label>
 <label><b data-en="ASR output">Model çıktısı</b><textarea id="hyp" maxlength="2000" rows="3"></textarea></label></div>
 <div class="row"><nav>
@@ -43,15 +43,16 @@ footer{font-size:13px}#error{color:#a32126}svg{vertical-align:middle;margin-righ
 <section id="results" hidden aria-live="polite">
 <div class="row"><h2 data-en="Results">Sonuçlar</h2><nav><button id="json">↓ JSON</button><button id="csv">↓ CSV</button></nav></div>
 <div class="stats" id="stats"></div>
+<div id="flags" style="background:#fff5db;border-radius:12px;padding:14px;margin-bottom:16px;overflow-wrap:anywhere"></div>
 <b data-en="Word alignment">Kelime karşılaştırması</b>
 <div id="diff"></div>
 <small data-en="Struck through = reference only. Green = model output. Lower WER and CER are better. Rates can exceed 100%.">Üzeri çizili sözcükler referansta, yeşil sözcükler model çıktısında. WER ve CER düştükçe hata azalır. Oranlar %100’ü aşabilir.</small>
 </section>
-<footer><span>JavaScript · MIT</span><span>WER · Word Error Rate &nbsp; / &nbsp; CER · Character Error Rate</span></footer>
+<footer><span>v0.2.0 · JavaScript · MIT</span><span>WER · Word Error Rate &nbsp; / &nbsp; CER · Character Error Rate</span></footer>
 </main>
 <script src="score.js"></script><script>
 const $=id=>document.getElementById(id);
-const samples=[["Bugün İstanbul’da hava eksi beş derece.","Bugün İstanbul'da hava 5 derece."],["İki kilo elma ve üç kilo muz","2 kilo elma ve 3 kilo muz"],["Yarın İzmir’den Ankara’ya gidiyoruz.","Yarın İzmir’den Bursa’ya trenle gidiyoruz."],["",""]];
+const samples=[["Bugün İstanbul’da hava eksi beş derece.","Bugün İstanbul'da hava 5 derece."],["İki kilo elma ve üç kilo muz","2 kilo elma ve 3 kilo muz"],["Yarın İzmir’den Ankara’ya gidiyoruz.","Yarın İzmir’den Bursa’ya trenle gidiyoruz."],["1.250,50 TL gönder","125 TL gönder"],["15 Mart saat 14:30","16 Mart saat 14:00"],["Kartımı iptal etmeyin","Kartımı iptal edin"],["",""]];
 let en=false,data,revision=0;
 const fields=['wer','cer','hits','substitutions','deletions','insertions'];
 function draw(){
@@ -71,6 +72,18 @@ function draw(){
   else{part('del',c.ref);part('ins',c.hyp)}
  }
  if(!$('diff').textContent)$('diff').textContent='∅';
+ const labelsByKind=en?{money:'Money',number:'Number',date:'Date',time:'Time',negation:'Negation'}:
+  {money:'Para',number:'Sayı',date:'Tarih',time:'Saat',negation:'Olumsuzluk'};
+ const flags=$('flags');
+ flags.replaceChildren();flags.hidden=!data.critical_errors.length;
+ for(const f of data.critical_errors){
+  const row=document.createElement('div');
+  row.textContent=labelsByKind[f.kind]+': '+(f.reference||'∅')+' → '+(f.hypothesis||'∅');
+  flags.append(row);
+ }
+ const note=document.createElement('small');
+ note.textContent=en?'Rule-based review flags. Verify in context.':'Kural tabanlı uyarılar. Anlamı bağlam içinde kontrol edin.';
+ flags.append(note);
  $('results').hidden=false;
 }
 function reset(){
@@ -88,7 +101,7 @@ async function score(){
 }
 function sample(){
  const i=$('examples').selectedIndex;
- [$('ref').value,$('hyp').value]=samples[i];reset();if(i!==3)score();
+ [$('ref').value,$('hyp').value]=samples[i];reset();if(i!==samples.length-1)score();
 }
 $('lang').onclick=()=>{
  en=!en;document.documentElement.lang=en?'en':'tr';$('lang').textContent=en?'TR':'EN';
@@ -100,7 +113,7 @@ function save(ext,text){
  a.href=URL.createObjectURL(new Blob([text],{type:ext==='json'?'application/json':'text/csv'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 $('json').onclick=()=>save('json',JSON.stringify(data,null,2));
-$('csv').onclick=()=>save('csv',fields.join(',')+'\r\n'+fields.map(k=>data[k]).join(','));
+$('csv').onclick=()=>save('csv',fields.concat('review_flags').join(',')+'\r\n'+fields.map(k=>data[k]).concat(data.critical_errors.length).join(','));
 $('examples').onchange=sample;$('run').onclick=score;
 document.querySelectorAll('textarea,input').forEach(el=>el.oninput=reset);
 sample();

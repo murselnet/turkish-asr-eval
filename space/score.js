@@ -40,12 +40,64 @@ function distance(a,b,changes){
  }
  return prev[m]/(a.length||1);
 }
+// Keep these rules in sync with semantic.py via tests/cases.json.
+const months='ocak şubat mart nisan mayıs haziran temmuz ağustos eylül ekim kasım aralık'.split(' ');
+const units={'₺':'lira',tl:'lira',try:'lira',lira:'lira','$':'dolar',usd:'dolar',dolar:'dolar','€':'avro',eur:'avro',euro:'avro',avro:'avro'};
+const unit=Object.keys(units).join('|').replace('$','\\$');
+const amount='[+−-]?(?:\\d{1,3}(?:\\.\\d{3})+|\\d+)(?:,\\d+)?';
+const currency=new RegExp('(?<![\\p{L}\\d])(?:('+unit+')\\s*('+amount+')(?![\\p{L}\\d])|('+amount+')\\s*('+unit+')(?![\\p{L}\\d]))','gu');
+const cardinal='(?:sıfır|'+ones.slice(1).concat(tens.slice(1),['yüz','bin','milyon','milyar']).join('|')+')';
+const num='(?:(?:eksi|artı|yüzde) )?'+cardinal+'(?: (?:'+cardinal+'|virgül))*';
+const negative='değil(?:im|sin|iz|siniz|ler|di)?|yok(?:tur|tu)?|hayır|asla|'+
+ '(?:et|git|gel|ver|al|gönder|öde|aç|kapat|sil|yap|ara|iç|iste|onayla|iptal)'+
+ 'm(?:a|e|ayın|eyin|ayınız|eyiniz|adı|edi|ıyor|iyor|uyor|üyor|ayacak|eyecek|az|ez)'+
+ '(?:um|ım|im|üm|sun|sın|sin|sün|uz|ız|iz|üz|lar|ler|m|k)?';
+const patterns={
+ date:num+' (?:'+months.join('|')+')(?: (?:iki bin|bin dokuz yüz)(?: '+cardinal+')*)?',
+ time:'saat '+num,
+ money:num+' (?:lira|dolar|avro|kuruş)(?: '+num+' kuruş)?',
+ number:num,negation:negative
+};
+const valuesRE=new RegExp('(?:^| )(?:'+Object.entries(patterns).map(([key,p])=>'(?<'+key+'>'+p+')').join('|')+')(?= |$)','gu');
+function extract(text){
+ let s=text.normalize('NFC').replaceAll('İ','i').replaceAll('I','ı').toLowerCase();
+ s=s.replace(/\b(\d{1,2})[./-](\d{1,2})[./-](\d{4})\b/g,(all,d,m,y)=>
+  +d>=1&&+d<=31&&months[m-1]?+d+' '+months[m-1]+' '+Number(y):all);
+ s=s.replace(/\b(?:saat\s+)?(\d{1,2}):(\d{2})\b/g,(all,h,m)=>
+  +h<24&&+m<60?'saat '+Number(h)+' '+Number(m)+' dakika':all);
+ s=s.replace(currency,(_,pre,value,amt,post)=>{
+  const [whole,fraction='']=(value||amt).replaceAll('.','').split(',');
+  const name=units[pre||post];
+  if(name==='lira'&&fraction.length&&fraction.length<=2){
+   const cents=Number(fraction.padEnd(2,'0'));
+   return whole+' lira'+(cents?' '+cents+' kuruş':'');
+  }
+  return whole+(fraction?','+fraction:'')+' '+name;
+ });
+ s=s.replace(new RegExp('(?<![\\p{L}\\d])(?:'+unit+')(?![\\p{L}\\d])','gu'),v=>units[v])
+    .replace(/%\s*(?=\d)/g,'yüzde ').replace(/(?<=\d)\.(?=\d{3}\b)/g,'').replace(/['’][\p{L}\d]+/gu,'');
+ const out={};
+ for(const match of normalizeText(s,{normalize:true,normalize_numbers:true}).matchAll(valuesRE)){
+  for(const [kind,value] of Object.entries(match.groups))if(value)(out[kind]??=[]).push(value);
+ }
+ return out;
+}
+function review(ref,hyp){
+ const a=extract(ref),b=extract(hyp),flags=[];
+ for(const kind of new Set([...Object.keys(a),...Object.keys(b)])){
+  const x=a[kind]||[],y=b[kind]||[];
+  if(kind==='negation'&&x.length===y.length)continue;
+  const reference=x.join(' | '),hypothesis=y.join(' | ');
+  if(reference!==hypothesis)flags.push({kind,reference,hypothesis});
+ }
+ return flags;
+}
 function evaluatePair(opt){
  const reference=normalizeText(opt.reference,opt),hypothesis=normalizeText(opt.hypothesis,opt);
  const changes=[],words=s=>s?s.split(' '):[];
  const wer=distance(words(reference),words(hypothesis),changes);
  const cer=distance([...reference],[...hypothesis]);
  const count=t=>changes.filter(c=>c.type===t).length;
- return {reference,hypothesis,wer,cer,hits:count('equal'),deletions:count('delete'),insertions:count('insert'),substitutions:count('substitute'),changes};
+ return {critical_errors:review(opt.reference,opt.hypothesis),reference,hypothesis,wer,cer,hits:count('equal'),deletions:count('delete'),insertions:count('insert'),substitutions:count('substitute'),changes};
 }
 if(typeof module!=='undefined')module.exports=evaluatePair;

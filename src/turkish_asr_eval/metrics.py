@@ -5,6 +5,7 @@ from typing import Iterable
 
 import jiwer
 
+from .semantic import Finding, compare_values
 from .normalization import normalize_turkish
 
 
@@ -20,6 +21,11 @@ class Result:
     deletions: int
     insertions: int
     hits: int
+    critical_errors: tuple[Finding, ...] = ()
+
+    @property
+    def numeric_errors(self) -> tuple[Finding, ...]:
+        return tuple(f for f in self.critical_errors if f.kind in {"number", "money"})
 
 
 @dataclass(frozen=True)
@@ -35,6 +41,7 @@ def evaluate(
     reference: str,
     hypothesis: str,
     *,
+    semantic: bool = False,
     normalize: bool = True,
     normalize_numbers: bool = True,
     fold_circumflex: bool = False,
@@ -42,6 +49,7 @@ def evaluate(
     """Score one pair. Set normalize=False to use jiwer's default transforms only."""
     if not isinstance(reference, str) or not isinstance(hypothesis, str):
         raise TypeError("Expected two strings")
+    findings = compare_values(reference, hypothesis) if semantic else ()
     if normalize:
         options = dict(normalize_numbers=normalize_numbers, fold_circumflex=fold_circumflex)
         reference = normalize_turkish(reference, **options)
@@ -49,7 +57,7 @@ def evaluate(
     words = jiwer.process_words(reference, hypothesis)
     return Result(
         reference, hypothesis, words.wer, jiwer.cer(reference, hypothesis),
-        words.substitutions, words.deletions, words.insertions, words.hits,
+        words.substitutions, words.deletions, words.insertions, words.hits, findings,
     )
 
 
@@ -57,6 +65,7 @@ def evaluate_batch(
     references: Iterable[str],
     hypotheses: Iterable[str],
     *,
+    semantic: bool = False,
     normalize: bool = True,
     normalize_numbers: bool = True,
     fold_circumflex: bool = False,
@@ -66,7 +75,7 @@ def evaluate_batch(
         raise TypeError("For individual strings use evaluate()")
     results = tuple(
         evaluate(
-            ref, hyp, normalize=normalize, normalize_numbers=normalize_numbers,
+            ref, hyp, semantic=semantic, normalize=normalize, normalize_numbers=normalize_numbers,
             fold_circumflex=fold_circumflex,
         )
         for ref, hyp in zip(references, hypotheses, strict=True)

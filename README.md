@@ -1,5 +1,12 @@
 # Turkish ASR Eval
 
+[![PyPI](https://img.shields.io/pypi/v/turkish-asr-eval)](https://pypi.org/project/turkish-asr-eval/)
+[![Tests](https://github.com/murselnet/turkish-asr-eval/actions/workflows/ci.yml/badge.svg)](https://github.com/murselnet/turkish-asr-eval/actions/workflows/ci.yml)
+[![Demo](https://img.shields.io/badge/Hugging_Face-Spaces-ffca28)](https://huggingface.co/spaces/murselnet/turkish-asr-eval)
+[![Downloads](https://img.shields.io/pypi/dm/turkish-asr-eval)](https://pypi.org/project/turkish-asr-eval/)
+
+[Türkçe](https://github.com/murselnet/turkish-asr-eval/blob/main/README.tr.md) · [Changelog](https://github.com/murselnet/turkish-asr-eval/blob/main/CHANGELOG.md)
+
 Score Turkish speech recognition transcripts offline with Python 3.10+ and jiwer 4.
 The library takes text pairs. No audio, API key or model download is required.
 
@@ -20,7 +27,7 @@ Install the latest release of [turkish-asr-eval](https://pypi.org/project/turkis
 python -m pip install turkish-asr-eval
 ```
 
-To reproduce the [0.1.0 release](https://pypi.org/project/turkish-asr-eval/0.1.0/), use `python -m pip install turkish-asr-eval==0.1.0`.
+To reproduce the [0.2.0 release](https://pypi.org/project/turkish-asr-eval/0.2.0/), use `python -m pip install turkish-asr-eval==0.2.0`.
 
 ## Quick start
 
@@ -36,6 +43,47 @@ batch = evaluate_batch(["İZMİR", "bir iki üç"], ["izmir", "bir iki dört"])
 print(batch.wer)  # 0.25
 print(batch.results[1].substitutions)  # 1
 ```
+
+## Review flags
+
+```python
+from turkish_asr_eval import evaluate
+
+result = evaluate("1500 TL gönder", "150 TL gönder", semantic=True)
+print(result.numeric_errors[0].kind)  # money
+print(result.critical_errors[0].hypothesis)  # yüz elli lira
+```
+
+Pass `semantic=True` to either Python function to add review flags to each pair.
+WER and CER remain unchanged. The checks use the original strings even in raw mode.
+`critical_errors` contains Finding objects with kind, reference and hypothesis.
+An empty side means a missing expression. `numeric_errors` includes number and money flags.
+
+| Kind | Example | Check |
+| --- | --- | --- |
+| number | −5 → 5, %25 → %26 | Signed numbers, percentages and Turkish number words |
+| money | 1.250,50 TL → 125 TL | Lira and kuruş, USD, EUR and common symbols |
+| date | 15.12.2026 → 16 Aralık 2026 | Day first with month names or numeric dates |
+| time | 14:30 → 14:00 | 24-hour times and phrases starting with saat |
+| negation | iptal etmeyin → iptal edin | Marker counts including değil, yok and selected verb forms |
+
+These are prompts for human review. The rules compare expressions in order by kind,
+without resolving their context, validating calendar dates or inferring intent.
+Adjacent values can merge. Ambiguous words such as *bir* or *yüz* can trigger
+false positives. Unrecognized verb forms and changes with equal negation counts
+can be missed. Browser flags summarize each kind, Python reports changed spans.
+
+## Command line
+
+```bash
+turkish-asr-eval compare --reference "Kartımı iptal etmeyin" --hypothesis "Kartımı iptal edin"
+turkish-asr-eval batch --input examples/pairs.csv --output report.html
+```
+
+Compare prints JSON. Batch reads [UTF-8 CSV](https://github.com/murselnet/turkish-asr-eval/blob/main/examples/pairs.csv)
+with reference and hypothesis columns and writes a new .html or .json file.
+Flags are on by default in the CLI. Use `--no-semantic` to disable them or
+`--raw` to skip Turkish normalization for error rates. Reports contain transcript text.
 
 ## Scoring policy
 
